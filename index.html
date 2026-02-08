@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Titan Selection Protocol | Automated Grading System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            background-color: #f3f4f6;
+        }
+        .sans-serif {
+            font-family: Arial, Helvetica, sans-serif;
+        }
+        .sheet-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .omr-bubble {
+            transition: all 0.2s;
+        }
+        .omr-bubble:hover {
+            transform: scale(1.1);
+        }
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- TITAN MASTER ANSWER KEY (Reconstructed from Phase 1-4) ---
+        // 1-20: Listening (Pragmatics)
+        // 21-60: Reading (Synthesis/Data Logic)
+        // 61-80: Writing (Linguistics/Structure)
+        const MASTER_KEY = [
+            // Section I: Listening (1-20)
+            'C', 'A', 'B', 'A', 'A', 'A', 'B', 'B', 'C', 'B', 
+            'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B',
+            // Section II: Reading (21-60)
+            'C', 'C', 'A', 'B', 'A', 'B', 'B', 'A', 'B', 'B', 
+            'B', 'B', 'B', 'B', 'B', 'A', 'A', 'B', 'B', 'A',
+            'A', 'B', 'B', 'B', 'A', 'A', 'A', 'A', 'A', 'A', 
+            'B', 'A', 'A', 'D', 'B', 'A', 'A', 'A', 'A', 'A',
+            // Section III: Writing (61-80)
+            'A', 'B', 'B', 'B', 'A', 'A', 'A', 'A', 'A', 'A', 
+            'A', 'A', 'A', 'A', 'A', 'A', 'B', 'B', 'A', 'B' 
+        ];
+
+        const SCORING = {
+            correct: 1.25,
+            incorrect: -0.25,
+            blank: 0
+        };
+
+        const App = () => {
+            const [studentName, setStudentName] = useState("");
+            const [answers, setAnswers] = useState(Array(80).fill(""));
+            const [report, setReport] = useState(null);
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            // Handle bubble selection
+            const handleSelect = (index, value) => {
+                const newAnswers = [...answers];
+                newAnswers[index] = value;
+                setAnswers(newAnswers);
+            };
+
+            // Quick Fill for Demo
+            const demoFill = (type) => {
+                let newAnswers = [...answers];
+                if (type === 'titan') {
+                    // 95% accuracy
+                    newAnswers = MASTER_KEY.map((k, i) => Math.random() > 0.05 ? k : (k === 'A' ? 'B' : 'A'));
+                } else if (type === 'average') {
+                    // 60% accuracy
+                    newAnswers = MASTER_KEY.map((k, i) => Math.random() > 0.4 ? k : (k === 'A' ? 'B' : 'A'));
+                }
+                setAnswers(newAnswers);
+                setStudentName(type === 'titan' ? "Jane Doe (Titan Candidate)" : "John Smith (Standard)");
+            };
+
+            // Grading Logic
+            const analyzeResults = () => {
+                let correctCount = 0;
+                let incorrectCount = 0;
+                let blankCount = 0;
+                let rawScore = 0;
+                
+                const skillBreakdown = {
+                    pragmatics: { correct: 0, total: 20 },
+                    synthesis: { correct: 0, total: 40 }, // Reading is heavy
+                    linguistics: { correct: 0, total: 20 }
+                };
+
+                answers.forEach((ans, index) => {
+                    const key = MASTER_KEY[index];
+                    
+                    if (!ans) {
+                        blankCount++;
+                    } else if (ans === key) {
+                        correctCount++;
+                        rawScore += SCORING.correct;
+                        if (index < 20) skillBreakdown.pragmatics.correct++;
+                        else if (index < 60) skillBreakdown.synthesis.correct++;
+                        else skillBreakdown.linguistics.correct++;
+                    } else {
+                        incorrectCount++;
+                        rawScore += SCORING.incorrect;
+                    }
+                });
+
+                // Calculate Percentages
+                const totalScore = Math.max(0, rawScore); // Floor at 0
+                const maxPossible = 80 * 1.25; // 100
+                const percentage = (totalScore / maxPossible) * 100;
+
+                // Determine Tier
+                let tier = "";
+                let advice = "";
+                
+                if (percentage >= 95) {
+                    tier = "THE TITAN (Top 0.5%)";
+                    advice = "Exceptional processing speed and logic. No weaknesses detected. Proceed to interview.";
+                } else if (percentage >= 80) {
+                    tier = "ELITE (Top 5%)";
+                    advice = "Strong candidate. Minor errors in high-pressure synthesis. Review 'Survivorship Bias' concepts.";
+                } else if (percentage >= 60) {
+                    tier = "COMPETENT (B2/C1)";
+                    advice = "Good linguistic foundation, but struggled with 'Speed Synthesis'. Focus on cross-referencing conflicting data sources.";
+                } else {
+                    tier = "DEVELOPING";
+                    advice = "Significant gaps in logical deduction. Negative marking penalized guessing. Recommend foundation course.";
+                }
+
+                setReport({
+                    correctCount,
+                    incorrectCount,
+                    blankCount,
+                    totalScore: totalScore.toFixed(2),
+                    percentage: percentage.toFixed(1),
+                    tier,
+                    advice,
+                    skillBreakdown,
+                    studentName
+                });
+            };
+
+            // Render Chart
+            useEffect(() => {
+                if (report && chartRef.current) {
+                    if (chartInstance.current) chartInstance.current.destroy();
+                    
+                    const ctx = chartRef.current.getContext('2d');
+                    chartInstance.current = new Chart(ctx, {
+                        type: 'radar',
+                        data: {
+                            labels: ['Listening & Pragmatics', 'Data Synthesis & Logic', 'Linguistic Precision'],
+                            datasets: [{
+                                label: 'Student Proficiency (%)',
+                                data: [
+                                    (report.skillBreakdown.pragmatics.correct / 20) * 100,
+                                    (report.skillBreakdown.synthesis.correct / 40) * 100,
+                                    (report.skillBreakdown.linguistics.correct / 20) * 100
+                                ],
+                                backgroundColor: 'rgba(30, 58, 138, 0.2)',
+                                borderColor: 'rgba(30, 58, 138, 1)',
+                                pointBackgroundColor: 'rgba(30, 58, 138, 1)',
+                            }]
+                        },
+                        options: {
+                            scales: {
+                                r: {
+                                    angleLines: { display: false },
+                                    suggestedMin: 0,
+                                    suggestedMax: 100
+                                }
+                            }
+                        }
+                    });
+                }
+            }, [report]);
+
+            // Word Download Logic
+            const downloadWord = () => {
+                const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Export HTML to Word Document with JavaScript</title></head><body>";
+                
+                // Construct Word-friendly HTML
+                const content = `
+                    <div style="font-family: 'Times New Roman', serif; padding: 40px;">
+                        <h1 style="text-align: center; border-bottom: 2px solid black;">TITAN SELECTION PROTOCOL: OFFICIAL GRADING REPORT</h1>
+                        <p><strong>Candidate:</strong> ${report.studentName || "N/A"}</p>
+                        <p><strong>Date:</strong> ${new Date().toLocaleDateString()}</p>
+                        <br/>
+                        <table style="width: 100%; border-collapse: collapse; border: 1px solid black;">
+                            <tr style="background-color: #f0f0f0;">
+                                <th style="border: 1px solid black; padding: 10px;">Final Score</th>
+                                <th style="border: 1px solid black; padding: 10px;">Rank Tier</th>
+                                <th style="border: 1px solid black; padding: 10px;">Accuracy</th>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid black; padding: 10px; text-align: center; font-size: 24px;">${report.totalScore} / 100</td>
+                                <td style="border: 1px solid black; padding: 10px; text-align: center; font-weight: bold;">${report.tier}</td>
+                                <td style="border: 1px solid black; padding: 10px; text-align: center;">${report.percentage}%</td>
+                            </tr>
+                        </table>
+                        <br/>
+                        <h3>Performance Breakdown</h3>
+                        <ul>
+                            <li><strong>Listening & Pragmatics:</strong> ${report.skillBreakdown.pragmatics.correct}/20</li>
+                            <li><strong>Reading Synthesis:</strong> ${report.skillBreakdown.synthesis.correct}/40</li>
+                            <li><strong>Writing & Linguistics:</strong> ${report.skillBreakdown.linguistics.correct}/20</li>
+                        </ul>
+                        <h3>Examiner's Assessment</h3>
+                        <p style="border-left: 4px solid #333; padding-left: 10px;">${report.advice}</p>
+                        <br/>
+                        <h3>Detailed Statistics</h3>
+                        <p>Correct Answers: ${report.correctCount} (+${(report.correctCount * 1.25).toFixed(2)})</p>
+                        <p>Incorrect Answers: ${report.incorrectCount} (${(report.incorrectCount * -0.25).toFixed(2)})</p>
+                        <p>Unanswered: ${report.blankCount}</p>
+                    </div>
+                `;
+
+                const footer = "</body></html>";
+                const sourceHTML = header + content + footer;
+
+                const source = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(sourceHTML);
+                const fileDownload = document.createElement("a");
+                document.body.appendChild(fileDownload);
+                fileDownload.href = source;
+                fileDownload.download = `Titan_Report_${report.studentName.replace(/ /g, "_")}.doc`;
+                fileDownload.click();
+                document.body.removeChild(fileDownload);
+            };
+
+            return (
+                <div className="min-h-screen pb-12">
+                    {/* Header */}
+                    <div className="bg-slate-900 text-white p-6 shadow-lg border-b-4 border-yellow-600">
+                        <div className="max-w-6xl mx-auto flex justify-between items-center">
+                            <div>
+                                <h1 className="text-3xl font-bold tracking-wider">TITAN SELECTION PROTOCOL</h1>
+                                <p className="text-slate-400 text-sm italic">Automated Grading & Analytics Console (TSP-68)</p>
+                            </div>
+                            <div className="text-right">
+                                <p className="text-xl font-bold text-yellow-500">CODE 99</p>
+                                <p className="text-xs">Confidential</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <main className="max-w-6xl mx-auto mt-8 px-4 flex gap-8">
+                        
+                        {/* LEFT COLUMN: Input Sheet */}
+                        <div className="w-1/2 bg-white p-6 rounded-lg sheet-shadow">
+                            <h2 className="text-xl font-bold mb-4 border-b pb-2">Candidate Response Sheet</h2>
+                            
+                            <div className="mb-4">
+                                <label className="block text-sm font-bold mb-2">Candidate Name</label>
+                                <input 
+                                    type="text" 
+                                    className="w-full p-2 border rounded sans-serif" 
+                                    placeholder="Enter Name..."
+                                    value={studentName}
+                                    onChange={(e) => setStudentName(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="flex gap-2 mb-6">
+                                <button onClick={() => demoFill('titan')} className="px-3 py-1 bg-blue-100 text-blue-800 text-xs rounded font-bold hover:bg-blue-200 sans-serif">Demo: Top Student</button>
+                                <button onClick={() => demoFill('average')} className="px-3 py-1 bg-gray-100 text-gray-800 text-xs rounded font-bold hover:bg-gray-200 sans-serif">Demo: Average</button>
+                                <button onClick={() => setAnswers(Array(80).fill(""))} className="px-3 py-1 bg-red-100 text-red-800 text-xs rounded font-bold hover:bg-red-200 sans-serif">Reset</button>
+                            </div>
+
+                            <div className="h-[500px] overflow-y-auto pr-2">
+                                <div className="grid grid-cols-4 gap-4">
+                                    {answers.map((ans, i) => (
+                                        <div key={i} className="flex items-center gap-2 mb-1">
+                                            <span className="w-6 text-right text-xs font-bold text-gray-500">{i + 1}.</span>
+                                            <select 
+                                                value={ans} 
+                                                onChange={(e) => handleSelect(i, e.target.value)}
+                                                className={`w-full p-1 border rounded text-sm sans-serif ${
+                                                    report && ans && ans !== MASTER_KEY[i] ? 'bg-red-100 border-red-500' : 
+                                                    report && ans && ans === MASTER_KEY[i] ? 'bg-green-100 border-green-500' : ''
+                                                }`}
+                                            >
+                                                <option value="">-</option>
+                                                <option value="A">A</option>
+                                                <option value="B">B</option>
+                                                <option value="C">C</option>
+                                                <option value="D">D</option>
+                                            </select>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                            
+                            <button 
+                                onClick={analyzeResults}
+                                className="w-full mt-6 bg-slate-900 text-white py-3 rounded font-bold text-lg hover:bg-slate-800 transition shadow-lg"
+                            >
+                                GENERATE ANALYSIS REPORT
+                            </button>
+                        </div>
+
+                        {/* RIGHT COLUMN: Report & Analytics */}
+                        <div className="w-1/2">
+                            {!report ? (
+                                <div className="h-full flex flex-col justify-center items-center text-gray-400 bg-white rounded-lg sheet-shadow p-12">
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    <p className="text-lg">Awaiting Input Data...</p>
+                                </div>
+                            ) : (
+                                <div className="bg-white p-8 rounded-lg sheet-shadow h-full flex flex-col">
+                                    <div className="flex justify-between items-start border-b pb-4 mb-4">
+                                        <div>
+                                            <h2 className="text-2xl font-bold text-slate-900">{report.studentName || "Unknown Candidate"}</h2>
+                                            <p className={`text-lg font-bold ${
+                                                report.percentage >= 95 ? 'text-yellow-600' : 
+                                                report.percentage >= 80 ? 'text-blue-600' : 'text-gray-600'
+                                            }`}>{report.tier}</p>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-4xl font-bold">{report.totalScore}<span className="text-base text-gray-400 font-normal">/100</span></p>
+                                        </div>
+                                    </div>
+
+                                    {/* Stats Grid */}
+                                    <div className="grid grid-cols-3 gap-4 mb-6 text-center">
+                                        <div className="p-3 bg-green-50 rounded">
+                                            <p className="text-xs text-green-800 uppercase font-bold">Correct</p>
+                                            <p className="text-xl font-bold text-green-900">{report.correctCount}</p>
+                                        </div>
+                                        <div className="p-3 bg-red-50 rounded">
+                                            <p className="text-xs text-red-800 uppercase font-bold">Incorrect</p>
+                                            <p className="text-xl font-bold text-red-900">{report.incorrectCount}</p>
+                                        </div>
+                                        <div className="p-3 bg-gray-50 rounded">
+                                            <p className="text-xs text-gray-800 uppercase font-bold">Blank</p>
+                                            <p className="text-xl font-bold text-gray-900">{report.blankCount}</p>
+                                        </div>
+                                    </div>
+
+                                    {/* Chart */}
+                                    <div className="h-64 mb-6 relative">
+                                        <canvas ref={chartRef}></canvas>
+                                    </div>
+
+                                    {/* Analysis */}
+                                    <div className="flex-grow">
+                                        <h3 className="font-bold border-b mb-2">Examiner's Verdict</h3>
+                                        <p className="text-sm italic text-gray-700 mb-4">{report.advice}</p>
+
+                                        <h3 className="font-bold border-b mb-2">Category Performance</h3>
+                                        <div className="space-y-2 text-sm">
+                                            <div className="flex justify-between">
+                                                <span>Section I (Pragmatics):</span>
+                                                <span className="font-bold">{report.skillBreakdown.pragmatics.correct}/20</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>Section II (Synthesis):</span>
+                                                <span className="font-bold">{report.skillBreakdown.synthesis.correct}/40</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>Section III (Linguistics):</span>
+                                                <span className="font-bold">{report.skillBreakdown.linguistics.correct}/20</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Export Button */}
+                                    <button 
+                                        onClick={downloadWord}
+                                        className="mt-6 w-full flex justify-center items-center gap-2 border-2 border-slate-900 text-slate-900 py-2 rounded font-bold hover:bg-slate-900 hover:text-white transition"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                            <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
+                                        </svg>
+                                        Download Official Report (.doc)
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
